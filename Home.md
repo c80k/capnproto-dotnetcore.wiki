@@ -17,3 +17,7 @@ capnp compile -o"path/to/capnp-csharp" myschema.capnp
 ```
 
 There are currently no C#-specific schema attributes. The backend does interpret the `namespace` attribute (see [c++.capnp](https://github.com/capnproto/capnproto/blob/master/c%2B%2B/src/capnp/c%2B%2B.capnp)).
+
+## Beware of Resources: Dispose!
+
+There is a major difference between C++ and C#: Whereas C++ takes you in responsibility of explicitly managing the memory for your objects, C# comes with a GC.
