@@ -40,7 +40,7 @@ Open a command line with current directory set to the location of `AddressBook.c
 capnp compile -ocsharp .\AddressBook.capnp
 ```
 
-If everything worked as expected, you will find a generated `AddressBook.cs`.
+If everything worked as expected, you will find a generated `AddressBook.capnp.cs`.
 
 Create a new .NET Console application (either .NET Framework >= 4.7.2 or .NET Core >= 2.1) with VisualStudio. Open the NuGet package manager console and type:
 
@@ -48,7 +48,7 @@ Create a new .NET Console application (either .NET Framework >= 4.7.2 or .NET Co
 Install-Package Capnp.Net.Runtime
 ```
 
-Add `AddressBook.cs` from the previous step to your project. The following `Program.cs` snippet demonstrates how to create a domain class instance, serialize it to a stream, and how to deserialize it again:
+Add `AddressBook.capnp.cs` from the previous step to your project. The following `Program.cs` snippet demonstrates how to create a domain class instance, serialize it to a stream, and how to deserialize it again:
 
 ```csharp
 using System;
