@@ -156,4 +156,19 @@ public class TestUnion
 }
 ```
 
-Like a struct, union code has a domain class, a reader, and a writer.
+Like a struct, a union produces a domain class, a reader, and a writer. The domain class name starts with a lower-case letter to make it different from the property `Union0`, which gives access to the union. There is a union discriminator enum `WHICH` and a related property `which`. This property is also present in the `READER` and `WRITER` classes. When you construct a union, the intended usage pattern between domain class and the `WRITER` class is slightly different:
+
+* When using the `WRITER` class, you should set `which` first, then use the member property. This way around, the `WRITER` implementation can initialize that property accordingly (might be a pointer).
+* When using the domain class, you should just set the according member property. `which` is automatically synchronized to the content you just set.
+
+All value-type members of a union are generated as nullable types, simply because they might be undefined. And `Void`-type members don't need a C# property.
+
+# Groups
+
+Again, like a struct, a group produces a domain class, a reader, and a writer. It can be accessed by a property of its embedding type.
+
+# Interfaces
+
+# Generics
+
+# Constants
