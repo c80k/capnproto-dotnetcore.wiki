@@ -93,4 +93,16 @@ public class SomeStruct : ICapnpSerializable
 
 ## Domain class
 
-`SomeStruct` is the _domain class_. It is independent of any serialization/deserialization context and provides somewhat better usability compared to the reader/writer classes. It is especially used for capability interfaces. However, using it costs some serialization/deserialization overhead compared to using the reader/writer classes directly. The `ICapnpSerializable` implementation does exactly that. You may also have noticed the `applyDefaults` method. 
+`SomeStruct` is the _domain class_. It is independent of any serialization/deserialization context and provides somewhat better usability compared to the reader/writer classes. It is especially used for capability interfaces. However, using it costs some serialization/deserialization overhead compared to using the reader/writer classes directly. The `ICapnpSerializable` implementation does exactly that: It is for deserializing from `DeserializerState` or serializing to `SerializerState`.
+
+The `applyDefaults` method sets every members to its schema-defined default value (in case it is specified). This does **not** happen automatically inside the constructor for performance reasons: Let's say you actually want to initialize the instance from a `DeserializerState`. Then, first applying default values would be a waste of time.
+
+## READER
+
+The nested `READER` struct is for reading a Cap'n Proto message. As opposed to the domain class, it is just a view of raw message data. Hence, it is a very lightweight wrapper around its underlying `DeserializerState`. The implicit conversion operators make it even appear equivalent to the `DeserializerState`.
+
+## WRITER
+
+The nested `WRITER` class is for building a Cap'n Proto message. Again, it is just a view. The `WRITER` class inherits from `SerializerState`. You may convert any `SerializerState s` into any specialization `T` by calling `s.Rewrap<T>()` (but ensure that the intended conversion actually makes sense).
+
+
