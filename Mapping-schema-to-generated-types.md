@@ -59,6 +59,11 @@ public class SomeStruct : ICapnpSerializable
         ...
     }
 
+    public void applyDefaults()
+    {
+        ...
+    }
+
     void ICapnpSerializable.Serialize(SerializerState arg_)
     {
         serialize(arg_.Rewrap<WRITER>());
@@ -88,4 +93,4 @@ public class SomeStruct : ICapnpSerializable
 
 ## Domain class
 
-`SomeStruct` is the _domain class_. It is independent of any serialization/deserialization context and provides somewhat better usability compared to the reader/writer classes. It is especially used for capability interfaces. However, using it costs some performance compared to using the reader/writer classes directly, since it requires serializing/deserializing data to/from raw frame data.
+`SomeStruct` is the _domain class_. It is independent of any serialization/deserialization context and provides somewhat better usability compared to the reader/writer classes. It is especially used for capability interfaces. However, using it costs some serialization/deserialization overhead compared to using the reader/writer classes directly. The `ICapnpSerializable` implementation does exactly that. You may also have noticed the `applyDefaults` method. 
