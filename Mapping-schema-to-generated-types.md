@@ -105,4 +105,55 @@ The nested `READER` struct is for reading a Cap'n Proto message. As opposed to t
 
 The nested `WRITER` class is for building a Cap'n Proto message. Again, it is just a view. The `WRITER` class inherits from `SerializerState`. You may convert any `SerializerState s` into any specialization `T` by calling `s.Rewrap<T>()` (but ensure that the intended conversion actually makes sense).
 
+# Unions
 
+Unions are generated pretty much like structs, but there are some particularities. Let's consider this example:
+
+```capnp
+struct TestUnion {
+  union0 :union {
+    ...
+  }
+```
+
+The generated code looks like this:
+
+```csharp
+public class TestUnion
+{
+    ...
+    public TestUnion.union0 Union0
+    {
+        get;
+        set;
+    }
+    ...
+    public class union0 : ICapnpSerializable
+    {
+        public const UInt64 typeId = 0xfc76a82eecb7a718UL;
+        public enum WHICH : ushort
+        {
+            ....
+            undefined = 65535
+        }
+
+        private WHICH _which = WHICH.undefined;
+        private object _content;
+        public WHICH which
+        {
+            get => _which;
+            set
+            {
+                ...
+            }
+        }
+        ...
+        public struct READER...
+        ...
+        public class WRITER : SerializerState
+        ...
+    }
+}
+```
+
+Like a struct, union code has a domain class, a reader, and a writer.
