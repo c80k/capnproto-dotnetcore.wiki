@@ -211,6 +211,8 @@ Depending on the list's element type, you may also see a `ListOfBitsSerializer`,
 * An `Init(int count)` method initializes the list with a certain element count. Once the list is initialized, there is no way back. The size cannot be changed afterwards. This is because list storage is allocated directly in the underlying message frame. Allowing the size to be changeable would not only add complexity to the allocator: We'd also risk fragmentation, making the frame bigger than necessary. If you want the list to be encoded as null pointer, just never call `Init()`.
 * Most list serializers expose setter methods for modifying the list's elements. `ListOfStructsSerializer<T>` doesn't because a Cap'n Proto List of Structs is always allocated in-place. Hence, the structs already exist with allocation. You may modify their members, but not the structs themselves.
 
+It is important to understand that in 99.99% of all cases you will never need the `List0` property setter. The writer object automatically initializes a list serializer, and normally, you would use just that. The setter is for linking a serializer which was allocated independently. This enables advanced use cases where you might want to reuse the same list instance twice.
+
 # Interfaces
 
 # Generics
