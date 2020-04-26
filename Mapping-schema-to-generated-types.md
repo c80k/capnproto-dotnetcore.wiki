@@ -208,7 +208,7 @@ public ListOfStructsSerializer<Struct0.WRITER> List0
 ```
 
 Depending on the list's element type, you may also see a `ListOfBitsSerializer`, `ListOfCapsSerializer<T>`, `ListOfPointersSerializer<T>`, `ListOfPrimitivesSerializer<T>`, or `ListOfTextSerializer<T>`. Of course, all of them implement the `IReadOnlyList<T>` interface. But there's more:
-* An `Init(int count)` method initializes the list with a certain element count. Once the list is initialized, there is no way back. The size cannot be changed afterwards. This is because list storage is allocated directly in the inderlying message frame. Allowing the size to be changeable would not only add complexity to the allocator: We'd also risk fragmentation, making the frame bigger than necessary. If you want the list to be encoded as null pointer, just never call Ìnit()`.
+* An `Init(int count)` method initializes the list with a certain element count. Once the list is initialized, there is no way back. The size cannot be changed afterwards. This is because list storage is allocated directly in the underlying message frame. Allowing the size to be changeable would not only add complexity to the allocator: We'd also risk fragmentation, making the frame bigger than necessary. If you want the list to be encoded as null pointer, just never call Ìnit()`.
 * Most list serializers expose setter methods for modifying the list's elements. `ListOfStructsSerializer<T>` doesn't because a Cap'n Proto List of Structs is always allocated in-place. Hence, the structs already exist with allocation. You may modify their members, but not the structs themselves.
 
 # Interfaces
