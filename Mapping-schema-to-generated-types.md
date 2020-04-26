@@ -167,6 +167,24 @@ All value-type members of a union are generated as nullable types, simply becaus
 
 Again, like a struct, a group produces a domain class, a reader, and a writer. It can be accessed by a property of its embedding type.
 
+# Lists
+
+Lists are usually represented by .NET's `IReadOnlyList<T>`. Hence, a List-typed field produces a C# property of type `IReadOnlyList<T>` (or a subtype of it). The details vary across domain classes, readers, and writers. _Usually_ means that there are exceptions:
+* `Text` - from a Cap'n Proto view nothing but a List of bytes - is represented by .NET `string`.
+* List(Void) is simply represented by an Integer (for element count). Because the elements themselves are `Void`, there is not much to say about them. Especially, we don't need indexers, getters, or setters.
+
+## Lists in domain class
+
+The generated code for, let's say `list0: List(struct0)`, looks like this:
+
+```csharp
+public IReadOnlyList<Struct0> List0
+{
+    get;
+    set;
+}
+```
+
 # Interfaces
 
 # Generics
