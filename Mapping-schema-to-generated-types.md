@@ -173,17 +173,40 @@ Lists are usually represented by .NET's `IReadOnlyList<T>`. Hence, a List-typed 
 * `Text` - from a Cap'n Proto view nothing but a List of bytes - is represented by .NET `string`.
 * List(Void) is simply represented by an Integer (for element count). Because the elements themselves are `Void`, there is not much to say about them. Especially, we don't need indexers, getters, or setters.
 
-## Lists in domain class
+## Lists in domain classes
 
-The generated code for, let's say `list0: List(struct0)`, looks like this:
+The generated code for, let's say `list0: List(Struct0)`, looks like this:
 
 ```csharp
-public IReadOnlyList<Struct0> List0
+public IReadOnlyList<Struct0>? List0
 {
     get;
     set;
 }
 ```
+
+Thus, you may set the property to object which implements `IReadOnlyList<Struct0>`, maybe a `List<Struct0>` or an array `Struct0[]`. You may also keep/set `null`, in which case the field will be serialized as a [null pointer](https://capnproto.org/encoding.html#zero-sized-structs).
+
+## Lists in readers
+
+Generated code looks like this:
+```csharp
+public IReadOnlyList<Struct0.READER> List0 => ...;
+```
+
+So you get a list of readers, and the setter is missing (simply because it's a reader class, not intended for writing).
+
+## Lists in writers
+
+Generated code looks like this:
+```csharp
+public ListOfStructsSerializer<Struct0.WRITER> List0
+{
+    get => BuildPointer<ListOfStructsSerializer<Struct0.WRITER>>(0);
+    set => Link(0, value);
+}
+```
+
 
 # Interfaces
 
