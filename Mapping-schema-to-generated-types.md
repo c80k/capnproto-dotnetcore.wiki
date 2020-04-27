@@ -278,4 +278,10 @@ The static class `MyInterface` contains parameter and result structs. Again, you
 
 # Generics
 
+Generics are supported for both type definitions (structs, interfaces) and methods. The generator translates them straightforward into C# generics. But they unfold their beauty only in domain classes. The reader and writer classes represent generically-typed fields by a raw `DeserializerState` or `SerializerState`, respectively. The reason is that C# lacks template metaprogramming. Thus, choosing the right generic type arguments would rather be a brain-twist and probably not behave as expected.
+
+Although Cap'n Proto supports generic method parameters (and so does capnproto-dotnetcore), there is no protocol-built-in way for the callee-side to determine the actual type arguments which were passed. Hence, the runtime will always substitute `object`.
+
 # Constants
+
+Constant definitions are currently ignored, so do not produce any code.
