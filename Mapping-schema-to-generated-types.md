@@ -215,6 +215,67 @@ It is important to understand that in 99.99% of all cases you will never need th
 
 # Interfaces
 
+Let this schema definition be our running example:
+
+```capnp
+struct Foo {
+  foo @0: UInt8;
+  cap @1: MyInterface;
+}
+
+interface MyInterface {
+  foo @0 (arg: Text) -> (cap: MyInterface);
+  bar @1 (arg: Text, cap: MyInterface);
+  baz @2 () -> (t1: Text, t2: Text);
+  foobar @3 () -> (result: Foo);
+}
+```
+
+The generated code looks like this:
+
+```csharp
+[Proxy(typeof(MyInterface_Proxy)), Skeleton(typeof(MyInterface_Skeleton))]
+public interface IMyInterface : IDisposable
+{
+    Task<CapnpGen.IMyInterface> Foo(string arg, CancellationToken cancellationToken_ = default);
+    Task Bar(string arg, CapnpGen.IMyInterface cap, CancellationToken cancellationToken_ = default);
+    Task<(string, string)> Baz(CancellationToken cancellationToken_ = default);
+    Task<CapnpGen.Foo> Foobar(CancellationToken cancellationToken_ = default);
+}
+
+public class MyInterface_Proxy : Proxy, IMyInterface
+{
+    ...
+}
+
+public class MyInterface_Skeleton
+{
+    ...
+}
+
+public static class MyInterface
+{
+    ...
+}
+
+public static partial class PipeliningSupportExtensions_test
+{
+    ...
+}
+```
+
+`IMyInterface` serves a two-fold purpose:
+* When you provide the capability, implement this interface.
+* When you consume the capability, the proxy implements this interface.
+
+`IMyInterface` implements `IDisposable` to enable proper capability lifecycle management (deserves an extra page).
+
+All methods are conceptually asynchronous, which becomes obvious from the `Task`s being returned. Each method accepts an additional `CancellationToken`. Any proxy monitors the passed token and sends a `FINISH` message to the other party upon cancellation. The other party then attempts to cancel the ongoing operation. A capability implementation is free to evaluate the token and react accordingly to it.
+
+`MyInterface_Proxy` and `MyInterface_Skeleton` provide the necessary serialization and glue code to make `IMyInterface` work in RPC context. You will usually not instantiate those classes directly, but instead rely on the runtime code to handle that for you.
+
+The static class `MyInterface` contains parameter and result structs. Again, you'll usually not bother about that. `PipeliningSupportExtensions_test` provides extension methods for promise pipeling (which deserves its own page).
+
 # Generics
 
 # Constants
