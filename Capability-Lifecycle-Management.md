@@ -8,3 +8,15 @@ The code generator adds an `IDisposable` interface to each capability interface 
 
 While C# is a great language in so many aspects, it lets you stand in the rain when you require non-trivial explicit resource management. While the C++ ecosystem provides sophisticated smart pointers, all grouping around [RAII](https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization), C#'s answer is `IDisposable`. Considered sober, `IDisposable` is a reinforced `delete` operator. Especially, `IDisposable` does not enforce any model of ownership. After passing an `IDisposable` from A to B it remains unclear whether A still claims ownership or gave it up. Rectifying this, we need to specify a "mental model of ownership". It is documented here, but accept that there is nearly no language support for enforcing this model. Be prepared that debugging capability lifetime issues will make you feel like hell.
 
+# The concept
+
+All capabilities are internally reference-counted. This applies to both importing and exporting party. When an imported capability's reference count reaches zero, a `RELEASE` message is sent to the other side, indicating that the capability is no longer needed. When the exported capability's reference count also reaches zero, the Capnp runtime calls its `Dispose()` method. The reference counts are digged deeply into low-level objects which you usually won't get in touch with. Every `Proxy` object is designed to hold _exactly one_ reference of its underlying low-level capability object. When the proxy is `Dispose()`'d it gives up its ownership. Even if the underlying capability is still alive, the proxy object is burnt after disposal. Any attempt to make a call on it will result in an `ObjectDisposedException`.
+
+When you pass a capability to some other method, the usual contract is _move semantics_. In other words: The caller gives up its ownership. This applies to both other capabilities' methods and the Capnp.Net.Runtime API.
+
+Here are some guidelines:
+* Ensure that you somewhen dispose every proxy object you receive. `using` is your friend.
+* Do not reuse a capability after disposal.
+* Do not reuse a capability after passing it to some other method which has move semantics.
+* When you provide a capability, lean back and trust/hope that its `Dispose()` method gets called once the capability is no longer needed. If there is nothing to clean up: Just leave the method body empty. If there is: [Here is some additional explanation](https://docs.microsoft.com/de-de/dotnet/standard/garbage-collection/implementing-dispose).
+
