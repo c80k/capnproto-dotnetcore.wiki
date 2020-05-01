@@ -50,7 +50,7 @@ public static TInterface Eager<TInterface>(this Task<TInterface> task, bool allo
 
 Hands on [capability lifecycle management](https://github.com/c80k/capnproto-dotnetcore/wiki/Capability-Lifecycle-Management): `Eager` will take ownership of the capability which will eventually be returned by `task`, saving you a double-Dispose.
 
-The `Eager` method is hard-coded into Capnp.Runtime. It covers the majority of schemas where the capability is returned as single method return value. Of course, there are more complex scenarios, when the capability is digged inside some structure.
+The `Eager` method is hard-coded into Capnp.Net.Runtime. It covers the majority of schemas where the capability to pipeline is a single method return value. Of course, there are more complex scenarios, when the capability is digged inside some structure.
 
 ```capnp
 struct Foo {
@@ -83,4 +83,3 @@ Application code may use it like this:
 IMyInterface i = ...
 using var c = i.Foo().Box_Cap();
 ```
-
