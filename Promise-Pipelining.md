@@ -34,9 +34,53 @@ Obviously, the snippet has two `await` expressions. From a protocol point of vie
 ```csharp
 async Task DoIt(ISomeServiceFactory factory)
 {
-    var service = factory.CreateSomeService().Eager();
+    using var service = factory.CreateSomeService().Eager();
     await service.DoSomething(123);
 }
 ```
 
+Promise pipeling improves performance because it saves on a network roundtrip. Of course, that trick works only if the capability returned by `CreateSomeService()` is indeed a remote capability. If it is locally available, calling on it does not require any network I/O. Pipelining is pointless in such cases. The `Eager` method comes with an additional parameter which lets you decide how to behave in the "pointless case":
+
+```csharp
+public static TInterface Eager<TInterface>(this Task<TInterface> task, bool allowNoPipeliningFallback = false) where TInterface : class, IDisposable;
+```
+
+* If `allowNoPipeliningFallback ` is `false` (the default), you will see a `System.ArgumentException` when "real" promise pipelining is not possible.
+* If it is `true`, the method simply emulates the expected result: First, wait for the capability, then call on that capability.
+
+Hands on [capability lifecycle management](https://github.com/c80k/capnproto-dotnetcore/wiki/Capability-Lifecycle-Management): `Eager` will take ownership of the capability which will eventually be returned by `task`, saving you a double-Dispose.
+
+The `Eager` method is hard-coded into Capnp.Runtime. It covers the majority of schemas where the capability is returned as single method return value. Of course, there are more complex scenarios, when the capability is digged inside some structure.
+
+```capnp
+struct Foo {
+  foo @0: UInt8;
+  cap @1: MyInterface;
+}
+
+interface MyInterface {
+  foo@0 () -> (i: Int32, box: Foo);
+}
+```
+
+The code generator produces custom extension methods for such cases, looking similar to this snippet:
+
+```csharp
+public static partial class PipeliningSupportExtensions_test
+{
+    static readonly MemberAccessPath Path__MyInterface_foo_Box_Cap = new MemberAccessPath(0U, 0U);
+    public static CapnpGen.IMyInterface Box_Cap(this Task<(int, CapnpGen.Foo)> task)
+    {
+        async Task<IDisposable> AwaitProxy() => (await task).Item2?.Cap;
+        return (CapnpGen.IMyInterface)CapabilityReflection.CreateProxy<CapnpGen.IMyInterface>(Impatient.Access(task, Path__MyInterface_foo_Box_Cap, AwaitProxy()));
+    }
+}
+```
+
+Application code may use it like this:
+
+```csharp
+IMyInterface i = ...
+using var c = i.Foo().Box_Cap();
+```
 
