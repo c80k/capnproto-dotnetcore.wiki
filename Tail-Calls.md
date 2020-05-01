@@ -93,4 +93,4 @@ public Task<long> WhatTime(IAlice alice, CancellationToken cancellationToken_ = 
 }
 ```
 
-Although this scenario seems a bit synthetic (which is the justification to apply tail-call optimization automically), it possible. And the Capnp.Net.Runtime cannot know anything about this. The problem here is that, due to asking `alice.WhatsOnYourWristwatch()` as tail call, Alice was instructed to keep the answer by herself. Bob will never receive that actual result (just an acknolwedgement that Alice found _some_ answer). So expect to catch the `NoResultsException` which was dedicated specifically to that purpose.
+Although this scenario seems a bit synthetic (which is the justification to apply tail-call optimization automically), it possible. And the Capnp.Net.Runtime cannot know anything about this. The problem here is that, due to sending `alice.WhatsOnYourWristwatch()` as tail call, Alice was instructed to keep the answer by herself. Bob will never receive that actual result (just an acknolwedgement that Alice found _some_ answer). So expect to catch the `NoResultsException` which was dedicated specifically to that purpose.
