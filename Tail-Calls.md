@@ -48,3 +48,49 @@ But there are some limitations to consider which will be discussed now.
 ## Tail caller must not be `async`
 
 If we modify the example from above only a little bit, it breaks tail call identification (which just means "traditional call" - not "burn and die").
+
+```csharp
+class Bob : IBob
+{
+    public async Task<long> WhatTime(IAlice alice, CancellationToken cancellationToken_ = default)
+    {
+        using (alice) return await alice.WhatsOnYourWristwatch(); // No tail call, see explanation
+    }
+
+}
+```
+
+Despite it seems inconspicuous, the `await` changes things fundamentally: It turns `alice.WhatsOnYourWristwatch()` into an actual result. Following the semantics of a "result", the framework is forced to deliver just that. And because it also cannot know that the result remains untouched (Bob might add a few microseconds to compensate network delay), it cannot even prove that Alice's question and Bob's counter-question deliver the same result.
+
+## Don't cache tail calls
+
+Let's try to hack tail call detection. In the following scenario, Bob keeps the counter-question and attempts a later evaluation on it:
+
+```csharp
+public Task<long> WhatTime(IAlice alice, CancellationToken cancellationToken_ = default)
+{
+    using (alice)
+    {
+        var result = alice.WhatsOnYourWristwatch();
+             
+        async void ReuseAnswerFromAlice()
+        {
+            try
+            {
+                var time = await result;
+                Console.WriteLine($"Time: {time}"); // Never hit
+            }
+            catch (NoResultsException)
+            {
+                Console.WriteLine($"Ah, right, was a tail call..."); // We'll arrive here
+            }
+        }
+
+        ReuseAnswerFromAlice();
+
+        return result;
+    }
+}
+```
+
+Although this scenario seems a bit synthetic (which is the justification to apply tail-call optimization automically), it possible. And the Capnp.Net.Runtime cannot know anything about this. The problem here is that, due to asking `alice.WhatsOnYourWristwatch()` as tail call, Alice was instructed to keep the answer by herself. Bob will never receive that actual result (just an acknolwedgement that Alice found _some_ answer). So expect to catch the `NoResultsException` which was dedicated specifically to that purpose.
