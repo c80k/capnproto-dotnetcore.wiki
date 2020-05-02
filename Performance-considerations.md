@@ -1,5 +1,5 @@
 Benchmarking results suggest that `Capnp.Net.Runtime` provides reasonable performance. The .NET Standard 2.1 variant shows superior performance compared to the .NET Standard 2.0 variant, thanks to exploiting the Span-based APIs. If you like to run your own experiments, the two VS solutions in the [Benchmarking folder](https://github.com/c80k/capnproto-dotnetcore/tree/master/Benchmarking) may serve as a good starting point:
-* `CapnpBench.sln` contains BenchmarkDotNet-based benchmarks, with gRPC reference measurements (as it turns out, capnproto-dotnetcore is the winner).
+* `CapnpBench.sln` contains BenchmarkDotNet-based benchmarks, with gRPC reference measurements (needless to say that capnproto-dotnetcore is the winner).
 * `CapnpProfile.sln` contains a simple setup for performance profiling with Visual Studio's built-in features. E.g. it answers the question how much time is spent in which method.
 
 The benchmarks measure a very simple "ping/pong" scenario: Caller sends an RPC with _N_ bytes payload, which the callee sends back. Caller waits for response and sends the next message. The measured times are roundtrip times: from caller back to caller. The benchmarks also vary the midlayer's buffer size, which will be discussed later on. Running the benchmarks on the author's machine, loopback device, yields these results:
@@ -41,6 +41,7 @@ Intel Core i7-9700K CPU 3.60GHz (Coffee Lake), 1 CPU, 8 logical and 8 physical c
 |   **Echo** |      **2000000** |       **1024** | **3,510.61 us** | **125.403 us** | **369.753 us** |
 |   **Echo** |      **2000000** |       **4096** | **2,825.07 us** |  **46.446 us** |  **41.173 us** |
 
-Linear regression gives that any remote procedure call induces fixed costs of somewhat less than 70µs, whereas each payload byte contributes ~1.7ns.
+Linear regression gives that any remote procedure call induces fixed costs of somewhat less than 70µs, whereas each payload byte contributes ~1.3 .. 1.7ns. Profiling on where those 70µs are spent, it turns out that a whopping 97% slice belongs to "external code", including I/O (the socket send/receive functions).
 
-Insights from profiling sessions indicate that _even for loopback IP, the vast majority of time is spent during I/O (namely, in the low-level socket send/receive functions)_. Hence, optimizing I/O is the first choice for optimization performance in general.
+**Even for loopback IP, the vast majority of time is spent during I/O (namely, in the low-level socket send/receive functions). Hence, optimizing I/O is the first choice for optimization performance in general.**
+
