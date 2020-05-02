@@ -144,12 +144,15 @@ public static async Task<TInterface?> Unwrap<TInterface>(this TInterface cap) wh
 
 # Exception support
 
+When a callee throws an exception, the `Capnp.Net.Runtime` converts that in an excepted method return and serializes the exception's message. The caller code receives an `RpcException` with that message. Note that there is currently no way of restoring the original type of exception thrown, since Cap'n Proto simply provides no means for doing that. Although technically possible, this would be a .NET specific extension and would not cooperate with other Cap'n Proto implementations.
+
 # Cancellation support
+
+Behind the scenes, the exception thrown by `CancellationToken.ThrowIfCancellationRequested()` is a `TaskCanceledException`. When the `Capnp.Net.Runtime` catches it from a callee, it converts that in a canceled method return and reconstructs the canceled state at caller side. I.e. the `Task` returned to the caller will have its `IsCanceled` property set to `true`.
 
 # Promise Pipelining
 
-There is a [https://github.com/c80k/capnproto-dotnetcore/wiki/Promise-Pipelining](separate Wiki page) on this topic.
-
+There is a [separate Wiki page](https://github.com/c80k/capnproto-dotnetcore/wiki/Promise-Pipelining) on this topic.
 # Tail Calls
 
-There is a [https://github.com/c80k/capnproto-dotnetcore/wiki/Tail-Calls](separate Wiki page) on this topic.
+There is a [separate Wiki page](https://github.com/c80k/capnproto-dotnetcore/wiki/Tail-Calls) on this topic.
