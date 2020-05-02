@@ -83,7 +83,46 @@ class SatSolver : ISatSolver
 
 If a method depends on calling other capabilities (or other I/O) it is recommended to use stricly asynchronous programming style (`await` instead of `Wait()`). It is also good practice to hand over the cancellation token to the subsequent operations (as long as your transaction semantics admit it).
 
+```capnp
+interface SearchNode
+{
+  find @0 (name: Text) -> (content: Text);
+}
+```
+
+```csharp
+class SearchNode: ISearchNode
+{
+    readonly List<ISearchNode> _linkedNodes = new List<ISearchNode>();
+
+    public void Dispose()
+    {
+        foreach (var node in _linkedNodes)
+            node.Dispose();
+    }
+
+    public async Task<string> Find(string name, CancellationToken cancellationToken_ = default)
+    {
+        if (File.Exists(name))
+        {
+            return await File.ReadAllTextAsync(name, cancellationToken_);
+        }
+        else
+        {
+            var tasks = _linkedNodes.Select(node => node.Find(name, cancellationToken_)).ToList();
+            await Task.WhenAll(tasks);
+            return tasks.FirstOrDefault(t => t.IsCompletedSuccessfully && t.Result != null)?.Result;
+        }
+    }
+}
+```
+
 # Null capabilities
+
+Callers are allowed to pass `null` arguments for capabilities. So any callee must expect null capabilities. The bad news is that there are multiple ways, all of which giving a capability the meaning of "null":
+1. Null reference. This only happens at the caller's side. If you don't consume a capability interface directly, you won't see that case on the callee side.
+2. `Proxy.IsNull` is something you can check when casting received capabilities to `Proxy`.
+3. A capability which _eventually resolves_ to a null capability. This may happen in promise pipelining scenarios.
 
 # Exception support
 
