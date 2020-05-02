@@ -117,12 +117,30 @@ class SearchNode: ISearchNode
 }
 ```
 
-# Null capabilities
+# Null capabilities, broken capabilities
 
 Callers are allowed to pass `null` arguments for capabilities. So any callee must expect null capabilities. The bad news is that there are multiple ways, all of which giving a capability the meaning of "null":
-1. Null reference. This only happens at the caller's side. If you don't consume a capability interface directly, you won't see that case on the callee's side.
-2. `Proxy.IsNull` is something you can check when casting received capabilities to `Proxy`.
-3. A capability which _eventually resolves_ to a null capability. This may happen in promise pipelining scenarios.
+* Null reference. This only happens at the caller's side. If you don't consume a capability interface directly, you won't see that case on the callee's side.
+* `Proxy.IsNull` is something you can check when casting received capabilities to `Proxy`.
+* A capability which _eventually resolves_ to a null capability. This may happen in promise pipelining scenarios.
+
+Moreover, a capability may _break_ due to several circumstances:
+* The method returning the capability threw an exception (which we don't see immediately in case of promise pipelining).
+* The method returning the capability was canceled.
+* Connection loss to the capability host
+
+The good news is that null capabilities and broken capabilities can be treated equally. They don't hurt as long as you don't call on them. If you do, they throw an `RpcException` (with the message text giving details on the circumstances).
+
+It is a reasonable decision not to perform (capability) parameter validation at all: In concurrent environments, any capability might break right after validation anyway. Should you still require validation, there is a special extension method for that purpose:
+
+```csharp
+public static async Task<TInterface?> Unwrap<TInterface>(this TInterface cap) where TInterface: class, IDisposable
+```
+
+`Unwrap` turns a capability into a `Task` which eventually unveils the validity of the passed capability:
+* Returns `null` when the capability resolves to (or already is) the null capability.
+* Awaiting on it throws an exception when the capability is broken.
+* Returns the (potentially resolved) capability in all other cases.
 
 # Exception support
 
