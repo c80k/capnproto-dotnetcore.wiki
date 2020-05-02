@@ -2,4 +2,45 @@ Benchmarking results suggest that `Capnp.Net.Runtime` provides reasonable perfor
 * `CapnpBench.sln` contains BenchmarkDotNet-based benchmarks, with gRPC reference measurements (as it turns out, capnproto-dotnetcore is the winner).
 * `CapnpProfile.sln` contains a simple setup for performance profiling with Visual Studio's built-in features. E.g. it answers the question how much time is spent in which method.
 
+The benchmarks measure a very simple "ping/pong" scenario: Caller sends an RPC with _N_ bytes payload, which the callee sends back. Caller waits for response and sends the next message. The measured times are roundtrip times: from caller back to caller. The benchmarks also vary the midlayer's buffer size, which will be discussed later on. Running the benchmarks on the author's machine, loopback device, yields these results:
+
+``` ini
+
+BenchmarkDotNet=v0.12.0, OS=Windows 10.0.18362
+Intel Core i7-9700K CPU 3.60GHz (Coffee Lake), 1 CPU, 8 logical and 8 physical cores
+.NET Core SDK=3.1.101
+  [Host]     : .NET Core 3.1.1 (CoreCLR 4.700.19.60701, CoreFX 4.700.19.60801), X64 RyuJIT
+  DefaultJob : .NET Core 3.1.1 (CoreCLR 4.700.19.60701, CoreFX 4.700.19.60801), X64 RyuJIT
+
+
+```
+| Method | PayloadBytes | BufferSize |        Mean |      Error |     StdDev |
+|------- |------------- |----------- |------------:|-----------:|-----------:|
+|   **Echo** |           **20** |          **0** |   **117.21 us** |   **0.167 us** |   **0.156 us** |
+|   **Echo** |           **20** |        **256** |    **67.94 us** |   **0.213 us** |   **0.189 us** |
+|   **Echo** |           **20** |       **1024** |    **68.58 us** |   **0.134 us** |   **0.126 us** |
+|   **Echo** |           **20** |       **4096** |    **67.23 us** |   **0.215 us** |   **0.201 us** |
+|   **Echo** |          **200** |          **0** |   **117.19 us** |   **1.177 us** |   **1.043 us** |
+|   **Echo** |          **200** |        **256** |    **80.69 us** |   **0.279 us** |   **0.261 us** |
+|   **Echo** |          **200** |       **1024** |    **67.35 us** |   **0.181 us** |   **0.169 us** |
+|   **Echo** |          **200** |       **4096** |    **68.45 us** |   **0.363 us** |   **0.340 us** |
+|   **Echo** |         **2000** |          **0** |   **156.74 us** |   **0.479 us** |   **0.425 us** |
+|   **Echo** |         **2000** |        **256** |    **90.23 us** |   **0.332 us** |   **0.295 us** |
+|   **Echo** |         **2000** |       **1024** |    **94.89 us** |   **0.221 us** |   **0.196 us** |
+|   **Echo** |         **2000** |       **4096** |    **83.83 us** |   **0.304 us** |   **0.284 us** |
+|   **Echo** |        **20000** |          **0** |   **165.04 us** |   **0.404 us** |   **0.378 us** |
+|   **Echo** |        **20000** |        **256** |   **103.76 us** |   **0.193 us** |   **0.171 us** |
+|   **Echo** |        **20000** |       **1024** |   **101.38 us** |   **0.331 us** |   **0.310 us** |
+|   **Echo** |        **20000** |       **4096** |   **103.33 us** |   **0.228 us** |   **0.191 us** |
+|   **Echo** |       **200000** |          **0** |   **428.80 us** |   **8.441 us** |  **13.388 us** |
+|   **Echo** |       **200000** |        **256** |   **274.07 us** |   **0.917 us** |   **0.766 us** |
+|   **Echo** |       **200000** |       **1024** |   **272.49 us** |   **2.109 us** |   **1.869 us** |
+|   **Echo** |       **200000** |       **4096** |   **276.94 us** |   **1.511 us** |   **1.262 us** |
+|   **Echo** |      **2000000** |          **0** | **2,516.97 us** |  **38.379 us** |  **32.048 us** |
+|   **Echo** |      **2000000** |        **256** | **3,379.62 us** | **214.919 us** | **633.692 us** |
+|   **Echo** |      **2000000** |       **1024** | **3,510.61 us** | **125.403 us** | **369.753 us** |
+|   **Echo** |      **2000000** |       **4096** | **2,825.07 us** |  **46.446 us** |  **41.173 us** |
+
+Linear regression gives that any remote procedure call induces fixed costs of somewhat less than 70µs, whereas each payload byte contributes ~1.7ns.
+
 Insights from profiling sessions indicate that _even for loopback IP, the vast majority of time is spent during I/O (namely, in the low-level socket send/receive functions)_. Hence, optimizing I/O is the first choice for optimization performance in general.
