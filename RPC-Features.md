@@ -1,0 +1,98 @@
+# Asynchronicity
+
+All RPC APIs are asynchronous by nature (and not "by default", which would suggest the availability of synchronous variants). This is simply because Cap'n Proto is a fundamentally asynchronous protocol, and condemning synchronous RPC "harmful" made its transition to everyday knowledge.
+
+Generated RPC methods return a `Task`, encouraging asynchronous programming style. There are countless whitepapers, blog post and tutorials around the Web on .NET asynchronous programming. Hence, these sections just give a brief summary on possible modelling styles.
+
+## Trivial methods
+
+A method is "trivial" if it is neither computationally intensive, nor does it depend on I/O. Let's say, you implement some lookup service which resolves numeric IDs to object names:
+
+```capnp
+interface SomeInterface
+{
+  lookupId @0 (id: Int32) -> (objectName: Text);  
+}
+```
+
+The lookup operation is just a dictionary access, thus very fast. Then there is nothing wrong with implementing `lookupId` synchronously:
+
+```csharp
+class SomeInterface : ISomeService
+{
+    readonly ConcurrentDictionary<int, string> _table = new ConcurrentDictionary<int, string>();
+
+    public void Dispose()
+    {
+    }
+
+    public Task<string> LookupId(int arg, CancellationToken cancellationToken_ = default)
+    {
+        return Task.FromResult(_table[arg]);
+    }
+}
+```
+
+## Computationally intense methods
+
+If a method is compute-bound, you might consider applying taks parallel patterns.
+
+```capnp
+interface SatSolver
+{
+  isSatisfiable @0 (cnf: List(UInt32)) -> (sat: Bool);
+}
+```
+
+```csharp
+class SatSolver : ISatSolver
+{
+    public void Dispose()
+    {
+    }
+
+    public async Task<bool> IsSatisfiable(IReadOnlyList<uint> cnf, CancellationToken cancellationToken_ = default)
+    {
+        if (cnf == null || cnf.Count >= 32)
+            throw new ArgumentException();
+
+        return await Task.Factory.StartNew(() =>
+        {
+            bool haveSolution = false;
+
+            var result = Parallel.For(0, 1 << cnf.Count, (i, s) =>
+            {
+                uint x = (uint)i;
+                if (cnf.All(y => ~(x ^ y) != 0))
+                {
+                    Volatile.Write(ref haveSolution, true);
+                    s.Stop();
+                }
+
+                cancellationToken_.ThrowIfCancellationRequested();
+            });
+
+            return Volatile.Read(ref haveSolution);
+
+        }, cancellationToken_, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+}
+```
+
+## I/O-bound methods
+
+If a method depends on calling other capabilities (or other I/O) it is recommended to use stricly asynchronous programming style (`await` instead of `Wait()`). It is also good practice to hand over the cancellation token to the subsequent operations (as long as your transaction semantics admit it).
+
+# Null capabilities
+
+# Exception support
+
+# Cancellation support
+
+# Promise Pipelining
+
+There is a [https://github.com/c80k/capnproto-dotnetcore/wiki/Promise-Pipelining](separate Wiki page) on this topic.
+
+# Tail Calls
+
+There is a [https://github.com/c80k/capnproto-dotnetcore/wiki/Tail-Calls](separate Wiki page) on this topic.
