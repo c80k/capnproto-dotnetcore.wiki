@@ -120,7 +120,7 @@ class SearchNode: ISearchNode
 # Null capabilities
 
 Callers are allowed to pass `null` arguments for capabilities. So any callee must expect null capabilities. The bad news is that there are multiple ways, all of which giving a capability the meaning of "null":
-1. Null reference. This only happens at the caller's side. If you don't consume a capability interface directly, you won't see that case on the callee side.
+1. Null reference. This only happens at the caller's side. If you don't consume a capability interface directly, you won't see that case on the callee's side.
 2. `Proxy.IsNull` is something you can check when casting received capabilities to `Proxy`.
 3. A capability which _eventually resolves_ to a null capability. This may happen in promise pipelining scenarios.
 
