@@ -45,3 +45,23 @@ Linear regression gives that any remote procedure call induces fixed costs of so
 
 **Even for loopback IP, the vast majority of time is spent during I/O (namely, in the low-level socket send/receive functions). Hence, optimizing I/O is the first choice for optimization performance in general.**
 
+# Buffering
+
+Buffering is a very simple, yet highly effective measure for achieving high performance. By gathering data before handing them over to the socket it minimizes the number of send operations. You have to configure buffering manually for both `RpcTcpClient` and `RpcTcpServer`:
+
+```csharp
+// Configuring a TCP client with buffering
+var client = new TcpRpcClient();
+client.AddBuffering(1024);
+client.Connect("localhost", 1234);
+
+// Configuring a TCP server with buffering
+var server = new TcpRpcServer();
+server.AddBuffering(1024);
+server.StartAccepting(IPAddress.Any, 1234);
+```
+
+**Without `AddBuffering` buffering won't be anbled.** Although it seems almost always a good idea to use buffering, it is not enabled by default due to several reasons:
+* Benchmark results suggest that buffering is counterproductive for very large message payloads.
+* Choosing the buffer size according to application characteristics may save some additional microseconds.
+* You might want to implement your own buffering strategy, maybe in conjunction with a custom flow control strategy.
