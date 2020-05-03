@@ -68,7 +68,7 @@ server.StartAccepting(IPAddress.Any, 1234);
 
 # Flow control
 
-Flow control is about picking the right time for pressing the "flush button": When to transmit buffered data to the send socket? The more data we accumulate, the better it is for throughput. But attempting to accumulate data beyond the point when there are no more to follow would break the communication pattern. The most defensive option would be to flush the buffer after each Cap'n Proto RPC message. But the `Capnp.Net.Runtime` does better than that. If you consider the benchmark's ping-pong pattern described above (which is hopefully representative for the behavior of many applications), you will find that each RPC `Return` message actually causes two messages being sent in return:
+Flow control is about picking the right time for pressing the "flush button": When to transmit buffered data to the send socket? The more data we accumulate, the better it is for throughput. However, attempting to accumulate beyond the point when there are no more data to follow would disrupt communication. The most defensive option would be to flush the buffer after each Cap'n Proto RPC message. But the `Capnp.Net.Runtime` does better than that. If you consider the benchmark's ping-pong pattern described above (which is hopefully representative for the behavior of many applications), you will find that each RPC `Return` message actually causes two messages being sent in return:
 * A `Finish` message for finalizing the current question
 * A `Call` message for asking the new question
 The `RpcEngine` implementation is able to buffer both messages before sending them in a single transmission. To achieve that, each possible `RpcEngine` entry method installs a "flush guard" on the current stack frame. The flush guard takes accountability for calling `Flush` before `RpcEngine` code is finally left. Hence, we are able to defer any "defensive flush" to the guard's accountability.
@@ -84,5 +84,107 @@ var t3 = i.Baz();
 await Task.WhenAll(t1, t2, t3);
 ```
 
-Then you might apply an explicit flushing strategy. You could do so my injecting a custom midlayer into `TcpRpcClient` and `TcpRpcServer`, respectively. There is currently no off-the-shelf class doing exactly this. But here is an untested example how it might look like:
+Then you might apply an explicit flushing strategy. You could do so by injecting a custom midlayer. There is currently no off-the-shelf class doing exactly this. But here is an untested sketch how this might look like:
 
+```csharp
+class FlushController
+{
+    bool _flushSuspended;
+    readonly List<FlushControlledStream> _clients = new List<FlushControlledStream>();
+
+    public void RequestFlush(FlushControlledStream client)
+    {
+        if (_flushSuspended)
+            _clients.Add(client);
+        else
+            client.WrappedStream.Flush();
+    }
+
+    public void SuspendFlush()
+    {
+        _flushSuspended = true;
+    }
+
+    public void ResumeFlush()
+    {
+        _flushSuspended = false;
+        foreach (var client in _clients)
+        {
+            client.WrappedStream.Flush();
+        }
+        _clients.Clear();
+    }
+}
+
+class FlushControlledStream : Stream
+{
+    readonly FlushController _flushController;
+
+    public FlushControlledStream(Stream wrappedStream, FlushController flushController)
+    {
+        WrappedStream = wrappedStream;
+        _flushController = flushController;
+    }
+
+    public Stream WrappedStream { get; }
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => true;
+
+    public override long Length => 0;
+
+    public override long Position { get => 0; set => throw new NotSupportedException(); }
+
+    public override void Flush()
+    {
+        _flushController.RequestFlush(this);
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => WrappedStream.Read(buffer, offset, count);
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => WrappedStream.Write(buffer, offset, count);
+}
+
+struct FlushGuard: IDisposable
+{
+    readonly FlushController _ctl;
+
+    public FlushGuard(FlushController ctl)
+    {
+        _ctl = ctl;
+        _ctl.SuspendFlush();
+    }
+
+    public void Dispose()
+    {
+        _ctl.ResumeFlush();
+    }
+}
+
+static void Main(string[] args)
+{
+    var controller = new FlushController();
+
+    var client = new TcpRpcClient();
+    client.AddBuffering(256);
+    client.InjectMidlayer(s => new FlushControlledStream(s, controller));
+    client.Connect("localhost", 1234);
+
+    var main = client.GetMain<IMyInterface>();
+    // declare t1, t2, t3
+    using (var guard = new FlushGuard(controller))
+    {
+       t1 = i.Foo("hello");
+       t2 = i.Bar("world", new MyInterface());
+       t3 = i.Baz();
+    }
+    // await here
+}
+```
