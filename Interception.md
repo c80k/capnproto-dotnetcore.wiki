@@ -1,0 +1,1 @@
+Interception is conceptually very close to membranes (if not the same), although the APIs look a little bit different.
