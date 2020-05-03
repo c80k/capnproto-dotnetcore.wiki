@@ -39,3 +39,25 @@ Calling `GetMain<T>()` queries the sever's bootstrap capability and returns a ca
 
 # Midlayers
 
+Technically, a midlayer is a .NET `Stream` which wraps around another `Stream`. Conceptually, it is a layer which is stacked somewhere between the underlying `Socket`'s `NetworkStream` (at the "bottom") and the `FramePump` (at the "top"), hence the name. Midlayers provide a very generic and powerful means of customizing an RPC conversation's transport layer behavior. Uses include, but are not limited to the following (disclaimer: The author did not try all of these ideas):
+* Buffering: Indeed, `AddBuffering` is nothing but a tiny extension method which calls `InjectMidlayer` with a specific stream adapter.
+* Flow control: You might introduce a custom flow control strategy as discussed in the [performance considerations](https://github.com/c80k/capnproto-dotnetcore/wiki/Performance-considerations).
+* Compression: What about injecting a `GZipStream`? Could also be a custom implementation of Cap'n Proto's [packing algorithm](https://capnproto.org/encoding.html#packing).
+* Encryption: Go ahead with injecting an `SslStream`.
+* Robustness testing: Some tests from `Capnp.Net.Runtime.Tests` inject a `ScatteringStream` which simulates the behavior of physical networks by limiting the amount of transmitted bytes per `Write` operation to a maximum transmission unit (MTU). The author hopes not to shock you by confessing that that early `Capnp.Net.Runtime` versions were not robust when dealing with segmented network packets.
+* Monitoring and statistics
+
+The API for installing a midlayer is the same for both  `TcpRpcClient` and `TcpRpcServer`:
+
+```csharp
+public void InjectMidlayer(Func<Stream, Stream> createFunc);
+```
+
+It expects a functor that constructs a `Stream` instance from a given `Stream` instance. The given stream is conceptually "below" the returned stream, and the returned stream internally wraps around the given stream. Streams are stacked from bottom-up. Thus, the functor passed to the very first `InjectMidlayer` call receives the underlying `Socket`s `NetworkStream`. The functor passed to the second `InjectMidlayer` call receives the `Stream` which was returned from the previous functor, and so on.
+
+When a connection gets closed, both `TcpRpcClient` and `TcpRpcServer` only close the topmost stream, expecting it to close its wrapped stream, and so on. Many `Stream` specializations from the .NET library come with a boolean constructor flag `leaveOpen`, letting the caller decide whether the wrapped stream should be closed automically (`false`) or not (`true`). Baring the previous explanation in mind, you should specify such flag with `false`.
+
+Usage example:
+```csharp
+client.InjectMidlayer(s => new GZipStream(s, CompressionLevel.Fastest, false));
+```
