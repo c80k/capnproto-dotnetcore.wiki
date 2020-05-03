@@ -65,3 +65,24 @@ server.StartAccepting(IPAddress.Any, 1234);
 * Benchmark results suggest that buffering is counterproductive for very large message payloads.
 * Choosing the buffer size according to application characteristics may save some additional microseconds.
 * You might want to implement your own buffering strategy, maybe in conjunction with a custom flow control strategy.
+
+# Flow control
+
+Flow control is about picking the right time for pressing the "flush button": When to transmit buffered data to the send socket? The more data we accumulate, the better it is for throughput. But attempting to accumulate data beyond the point when there are no more to follow would break the communication pattern. The most defensive option would be to flush the buffer after each Cap'n Proto RPC message. But the `Capnp.Net.Runtime` does better than that. If you consider the benchmark's ping-pong pattern described above (which is hopefully representative for the behavior of many applications), you will find that each RPC `Return` message actually causes two messages being sent in return:
+* A `Finish` message for finalizing the current question
+* A `Call` message for asking the new question
+The `RpcEngine` implementation is able to buffer both messages before sending them in a single transmission. To achieve that, each possible `RpcEngine` entry method installs a "flush guard" on the current stack frame. The flush guard takes accountability for calling `Flush` before `RpcEngine` code is finally left. Hence, we are able to defer any "defensive flush" to the guard's accountability.
+
+By exploiting applicating-specific communication patterns it may be possible to improve performance with a custom flow control strategy. Let's assume that your application always makes _n_ calls at once:
+
+```csharp
+IMyInterface i = ...;
+
+var t1 = i.Foo("hello");
+var t2 = i.Bar("world", new MyInterface());
+var t3 = i.Baz();
+await Task.WhenAll(t1, t2, t3);
+```
+
+Then you might apply an explicit flushing strategy. You could do so my injecting a custom midlayer into `TcpRpcClient` and `TcpRpcServer`, respectively. There is currently no off-the-shelf class doing exactly this. But here is an untested example how it might look like:
+
