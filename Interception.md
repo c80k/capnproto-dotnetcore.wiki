@@ -35,7 +35,7 @@ Both `OnCallFromAlice` and `OnReturnFromBob` receive a `CallContext` parameter w
 * Inspect or modify input arguments from `InArgs`.
 * Intercept all input arguments' capabilities: `InterceptInCaps()`
 * Forward the call to its original target: `ForwardToBob()`
-* Redirect the call to a different target: Set `Bob`, then `ForwardToBob()`.
+* Redirect the call to a different target: Overwrite `Bob`, then `ForwardToBob()`.
 * Answer the call by yourself: Set `OutArgs`, then call `ReturnToAlice()`.
 * Return the call in canceled or faulted state: Set `ReturnCanceled` or `Exception`, respectively, then call `ReturnToAlice()`.
 
