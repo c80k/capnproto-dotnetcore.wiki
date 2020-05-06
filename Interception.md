@@ -31,13 +31,14 @@ Once you did this, the policy's two callback methods get notify as follows:
 
 It is important to understand that it is completely up to the policy what happens in turn. Indeed, explicit action is required for _anything_ to happen. I.e. leaving `OnCallFromAlice` with an empty implementation means "never deliver that call".
 
-Both `OnCallFromAlice` and `OnReturnFromBob` receive a `CallContext` parameter which encapsulates the intercepted call. It provides you with several properties and methods for controlling the call. When inside `OnCallFromAlice(CallContext cc)` you may choose from the following:
+Both `OnCallFromAlice` and `OnReturnFromBob` receive a `CallContext` parameter which encapsulates the intercepted call. It provides you with several properties and methods for taking control. When inside `OnCallFromAlice(CallContext cc)` you may choose from the following:
 * Inspect or modify input arguments from `InArgs`.
 * Intercept all input arguments' capabilities: `InterceptInCaps()`
 * Forward the call to its original target: `ForwardToBob()`
 * Redirect the call to a different target: Set `Bob`, then `ForwardToBob()`.
 * Answer the call by yourself: Set `OutArgs`, then call `ReturnToAlice()`.
 * Return the call in canceled or faulted state: Set `ReturnCanceled` or `Exception`, respectively, then call `ReturnToAlice()`.
+
 Inside `OnReturnFromBob(CallContext cc)` you'll have another bunch of options:
 * Inspect or modify output arguments from `OutArgs`.
 * Intercept all output arguments' capabilities: `InterceptOutCaps()`
