@@ -152,9 +152,11 @@ namespace AddressBookServer
     {
         static void Main(string[] args)
         {
-            using (var server = new TcpRpcServer(IPAddress.Any, 5555))
+            using (var server = new TcpRpcServer())
             {
+                server.AddBuffering();
                 server.Main = new AddressBookServiceImpl();
+                server.StartAccepting(IPAddress.Any, 5555);
                 Console.WriteLine("Press RETURN to stop listening");
                 Console.ReadLine();
             }
@@ -179,8 +181,9 @@ namespace AddressBookClient
     {
         static async Task Main(string[] args)
         {
-            using var client = new TcpRpcClient("localhost", 5555);
-            await client.WhenConnected;
+            using var client = new TcpRpcClient();
+            client.AddBuffering();
+            client.Connect("localhost", 5555);
             using var book = client.GetMain<IAddressBookService>();
 
             var person = new Person()
