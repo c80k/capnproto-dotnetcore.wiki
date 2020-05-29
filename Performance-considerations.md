@@ -61,7 +61,7 @@ server.AddBuffering(1024);
 server.StartAccepting(IPAddress.Any, 1234);
 ```
 
-**Without `AddBuffering` buffering won't be anbled.** Although it seems almost always a good idea to use buffering, it is not enabled by default due to several reasons:
+**Without `AddBuffering` buffering won't be enabled.** Although it seems almost always a good idea to use buffering, it is not enabled by default due to several reasons:
 * Benchmark results suggest that buffering is counterproductive for very large message payloads.
 * Choosing the buffer size according to application characteristics may save some additional microseconds.
 * You might want to implement your own buffering strategy, maybe in conjunction with a custom flow control strategy.
